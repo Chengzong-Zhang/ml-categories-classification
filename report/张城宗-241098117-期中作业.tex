@@ -1,0 +1,1217 @@
+\documentclass[UTF8,a4paper,11pt]{ctexart}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{longtable,booktabs,array}
+\usepackage{calc}
+\usepackage{etoolbox}
+\usepackage{graphicx}
+\usepackage{listings}
+\definecolor{lstbg}{rgb}{0.96,0.96,0.96}
+\definecolor{lstkw}{rgb}{0.00,0.00,0.75}
+\definecolor{lstcm}{rgb}{0.00,0.50,0.00}
+\definecolor{lstst}{rgb}{0.70,0.10,0.10}
+\definecolor{lstln}{rgb}{0.50,0.50,0.50}
+\lstdefinestyle{pystyle}{
+  language=Python,
+  backgroundcolor=\color{lstbg},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{lstkw}\bfseries,
+  commentstyle=\color{lstcm}\itshape,
+  stringstyle=\color{lstst},
+  numberstyle=\tiny\color{lstln},
+  numbers=left,
+  numbersep=8pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  tabsize=4,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray},
+  xleftmargin=15pt,
+  framexleftmargin=15pt,
+  extendedchars=true,
+  keepspaces=true,
+  morekeywords={True,False,None,as,with,yield,lambda,
+                nonlocal,async,await,self,cls},
+}
+\lstset{style=pystyle}
+
+\geometry{left=2.6cm,right=2.6cm,top=2.6cm,bottom=2.6cm}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdfcreator={LaTeX via pandoc}
+}
+\urlstyle{same}
+\pagestyle{plain}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.35em}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.18}
+
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>0.72\textheight 0.72\textheight\else\Gin@nat@height\fi}
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\def\fps@figure{htbp}
+\makeatother
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{3}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Spambase 垃圾邮件二分类实验报告}
+
+\vspace{0.4em}
+姓名：张城宗\quad 学号：241098117\quad 日期：2025年5月20日
+\end{center}
+
+\vspace{0.8em}
+
+\hypertarget{ux5b9eux9a8cux6982ux8ff0}{%
+\section{实验概述}\label{ux5b9eux9a8cux6982ux8ff0}}
+
+本实验基于 Spambase 垃圾邮件数据集完成二分类任务。数据集共有 4601
+条样本，每条样本包含 57 个数值型邮件特征和 1
+个类别标签。其中，\texttt{label=1} 表示垃圾邮件，\texttt{label=0}
+表示正常邮件。
+
+实验目标是使用 Logistic Regression、Random Forest 和 SVM
+三种机器学习模型，对邮件是否为垃圾邮件进行分类，并从训练集准确率、测试集
+Accuracy、Precision、Recall、F1-score 以及 PR-AUC
+曲线等角度比较模型效果。
+
+数据集来源为 UCI Machine Learning Repository 的 Spambase
+数据集，官方页面为
+\url{https://archive.ics.uci.edu/dataset/94/spambase}。根据数据说明，57
+个特征均为数值型特征，主要包括 48 个单词频率特征、6 个字符频率特征，以及
+3
+个连续大写字母长度统计特征。单词频率和字符频率反映邮件正文中某些词语或符号出现的比例，大写字母长度统计则反映邮件中连续大写片段的平均长度、最长长度和总长度。
+
+从实际应用角度看，垃圾邮件识别的目标是在尽可能识别垃圾邮件的同时，减少正常邮件被误判为垃圾邮件的情况。因此，模型评估不能只看
+Accuracy，还需要关注 Precision、Recall、F1-score 和 PR-AUC
+等指标，以综合判断模型对正类样本的识别能力。
+
+\hypertarget{ai-ux5de5ux5177ux58f0ux660e}{%
+\section{AI 工具使用说明}\label{ai-ux5de5ux5177ux58f0ux660e}}
+
+本实验使用了 Claude Sonnet 4.6（Anthropic，2025 年）作为编程辅助工具。
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule
+工具 & 提供方 & 用途 \\
+\midrule
+\endhead
+Claude Sonnet 4.6 & Anthropic & 协助编写重复性代码（数据加载、指标计算、绘图等） \\
+\bottomrule
+\end{longtable}
+
+实验方案设计、模型参数选择、结果分析和结论由本人完成。所有代码均在本地运行验证，实验结果以本地输出为准。
+
+\hypertarget{ux6570ux636eux52a0ux8f7dux4e0eux63a2ux7d22}{%
+\section{数据加载与探索}\label{ux6570ux636eux52a0ux8f7dux4e0eux63a2ux7d22}}
+
+实验首先使用 \texttt{pandas} 读取无表头 CSV 文件
+\texttt{spambase.data}，并将前 57 列命名为 \texttt{feature\_0} 至
+\texttt{feature\_56}，最后一列命名为
+\texttt{label}。数据加载后，对样本规模、特征数量、缺失值和类别分布进行了探索。
+
+\begin{longtable}[]{@{}lr@{}}
+\toprule
+项目 & 数值 \\
+\midrule
+\endhead
+样本总数 & 4601 \\
+特征数 & 57 \\
+标签数 & 1 \\
+缺失值总数 & 0 \\
+\bottomrule
+\end{longtable}
+
+类别分布如下：
+
+\begin{longtable}[]{@{}llrr@{}}
+\toprule
+类别标签 & 含义 & 样本数 & 占比 \\
+\midrule
+\endhead
+0 & 正常邮件 & 2788 & 60.60\% \\
+1 & 垃圾邮件 & 1813 & 39.40\% \\
+\bottomrule
+\end{longtable}
+
+\begin{figure}
+\centering
+\includegraphics{../outputs/figures/eda_label_dist.png}
+\caption{标签分布}
+\end{figure}
+
+探索性分析说明：
+
+从类别分布看，正常邮件共有 2788 条，占 60.60\%；垃圾邮件共有 1813 条，占
+39.40\%。正常邮件数量多于垃圾邮件，但两类比例差距不极端，属于轻度类别不均衡。后续训练和测试划分中需要保持类别比例稳定，避免某一类别在训练集或测试集中占比异常。
+
+从特征含义和箱线图可以看出，不同特征的取值尺度存在明显差异。例如，词频和字符频率通常是百分比型连续值，而连续大写字母长度统计可能出现较大的整数值。不同量纲会影响
+Logistic Regression 和 SVM
+等依赖距离或参数优化的模型，因此后续采用标准化处理是必要的。
+
+\begin{figure}
+\centering
+\includegraphics{../outputs/figures/eda_feature_boxplot.png}
+\caption{前10个特征的箱线图}
+\end{figure}
+
+\hypertarget{ux6570ux636eux9884ux5904ux7406}{%
+\section{数据预处理}\label{ux6570ux636eux9884ux5904ux7406}}
+
+本实验采用 \texttt{StandardScaler}
+对特征进行标准化处理，使各特征转换为均值约为 0、标准差约为 1
+的分布。标准化过程仅在训练集上 \texttt{fit}，再分别对训练集和测试集进行
+\texttt{transform}，以避免测试集信息泄露。
+
+数据集划分使用 \texttt{train\_test\_split}，设置如下：
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule
+设置项 & 取值 \\
+\midrule
+\endhead
+划分比例 & 训练集 80\%，测试集 20\% \\
+\texttt{random\_state} & 42 \\
+\texttt{stratify} & \texttt{y} \\
+标准化方法 & \texttt{StandardScaler} \\
+\bottomrule
+\end{longtable}
+
+划分后数据规模如下：
+
+\begin{longtable}[]{@{}lrrr@{}}
+\toprule
+数据集 & 样本数 & 正常邮件 label=0 & 垃圾邮件 label=1 \\
+\midrule
+\endhead
+训练集 & 3680 & 2230 & 1450 \\
+测试集 & 921 & 558 & 363 \\
+\bottomrule
+\end{longtable}
+
+预处理说明：
+
+\texttt{stratify=y}
+的作用是在划分训练集和测试集时保持原始标签比例，使两个子集中正常邮件和垃圾邮件的占比与完整数据集基本一致。这样可以降低随机划分造成的类别比例偏移，使测试集评估结果更稳定、更能代表整体数据分布。
+
+\hypertarget{ux6a21ux578bux6784ux5efaux4e0eux53c2ux6570ux8bbeux7f6e}{%
+\section{模型构建与参数设置}\label{ux6a21ux578bux6784ux5efaux4e0eux53c2ux6570ux8bbeux7f6e}}
+
+本实验分别构建 Logistic Regression、Random Forest 和 SVM
+三个分类模型。模型参数保持固定，便于横向比较。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.50}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.50}}@{}}
+\toprule
+模型 & 主要参数 \\
+\midrule
+\endhead
+Logistic Regression & \texttt{C=1.0},
+\texttt{solver=\textquotesingle{}lbfgs\textquotesingle{}},
+\texttt{max\_iter=1000}, \texttt{random\_state=42} \\
+Random Forest & \texttt{n\_estimators=100}, \texttt{max\_depth=None},
+\texttt{min\_samples\_split=2}, \texttt{random\_state=42},
+\texttt{n\_jobs=-1} \\
+SVM & \texttt{C=1.0},
+\texttt{kernel=\textquotesingle{}rbf\textquotesingle{}},
+\texttt{gamma=\textquotesingle{}scale\textquotesingle{}},
+\texttt{probability=True}, \texttt{random\_state=42} \\
+\bottomrule
+\end{longtable}
+
+模型选择说明：
+
+\begin{itemize}
+\tightlist
+\item
+  Logistic Regression
+  是线性模型，训练速度快、可解释性较好，适合作为基线模型。
+\item
+  Random Forest
+  通过集成多棵决策树提升非线性建模能力，对特征尺度不敏感，通常具有较强的泛化能力。
+\item
+  SVM 使用 RBF 核函数，可以处理非线性分类边界，但训练成本相对较高。
+\end{itemize}
+
+\hypertarget{ux8badux7ec3ux7ed3ux679c}{%
+\section{训练结果}\label{ux8badux7ec3ux7ed3ux679c}}
+
+三种模型在训练集上的准确率如下：
+
+\begin{longtable}[]{@{}lr@{}}
+\toprule
+模型 & 训练集准确率 \\
+\midrule
+\endhead
+Logistic Regression & 0.9307 \\
+Random Forest & 0.9997 \\
+SVM & 0.9481 \\
+\bottomrule
+\end{longtable}
+
+训练结果分析：
+
+Random Forest 的训练集准确率为 0.9997，接近
+1，说明模型对训练数据拟合能力很强，也提示存在一定过拟合风险，需要结合测试集和交叉验证结果进一步判断。Logistic
+Regression 的训练集准确率为 0.9307，SVM 为 0.9481，二者明显低于 Random
+Forest，但模型复杂度相对更低，训练集与测试集表现差距也更小。
+
+\hypertarget{ux6d4bux8bd5ux96c6ux8bc4ux4f30ux7ed3ux679c}{%
+\section{测试集评估结果}\label{ux6d4bux8bd5ux96c6ux8bc4ux4f30ux7ed3ux679c}}
+
+在测试集上，使用 Accuracy、Precision、Recall 和 F1-score
+对模型进行评估。下表中的 Precision、Recall 和 F1-score 采用 weighted
+平均方式计算。
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\toprule
+模型 & Accuracy & Precision & Recall & F1-score \\
+\midrule
+\endhead
+Logistic Regression & 0.9294 & 0.9293 & 0.9294 & 0.9293 \\
+Random Forest & 0.9446 & 0.9447 & 0.9446 & 0.9444 \\
+SVM & 0.9273 & 0.9273 & 0.9273 & 0.9269 \\
+\bottomrule
+\end{longtable}
+
+\begin{figure}
+\centering
+\includegraphics{../outputs/results/comparison_bar.png}
+\caption{测试集指标对比}
+\end{figure}
+
+测试结果分析：
+
+Random Forest 在测试集 Accuracy、Precision、Recall 和 F1-score
+上均取得最高结果，说明其在当前数据集上综合分类能力最好。Logistic
+Regression 和 SVM 的测试指标较为接近，其中 Logistic Regression 略高于
+SVM，说明线性模型已经能够捕捉一部分有效分类规律。结合训练集结果看，Random
+Forest
+虽然训练准确率很高，但测试集指标仍保持领先，说明其过拟合风险没有导致明显的测试性能下降。
+
+\hypertarget{pr-auc-ux66f2ux7ebfux5bf9ux6bd4}{%
+\section{PR-AUC 曲线对比}\label{pr-auc-ux66f2ux7ebfux5bf9ux6bd4}}
+
+PR 曲线展示了不同分类阈值下 Precision 和 Recall
+的权衡关系。由于垃圾邮件识别任务通常关注正类识别效果，因此 PR-AUC
+能够作为 Accuracy 之外的重要补充指标。
+
+\begin{longtable}[]{@{}lr@{}}
+\toprule
+模型 & PR-AUC \\
+\midrule
+\endhead
+Logistic Regression & 0.9507 \\
+Random Forest & 0.9784 \\
+SVM & 0.9486 \\
+\bottomrule
+\end{longtable}
+
+\begin{figure}
+\centering
+\includegraphics{../outputs/figures/pr_auc_curves.png}
+\caption{PR-AUC 曲线对比}
+\end{figure}
+
+PR-AUC 分析：
+
+Random Forest 的 PR-AUC 为 0.9784，明显高于 Logistic Regression 的
+0.9507 和 SVM 的 0.9486，说明 Random Forest
+对垃圾邮件正类样本具有更好的排序能力。其 PR
+曲线整体更靠近右上方，表示在较多阈值选择下可以同时保持较高 Precision 和
+Recall。Logistic Regression 与 SVM 的 PR-AUC
+非常接近，说明二者在正类识别排序能力上差距较小。
+
+在实际邮件过滤场景中，阈值选择需要结合业务成本。如果更关注减少垃圾邮件漏判，可以降低分类阈值以提高
+Recall，但可能带来更多正常邮件误判；如果更关注保护正常邮件不被误拦截，则应提高阈值以提升
+Precision。PR 曲线能够帮助在这两类目标之间选择更合适的工作点。
+
+\hypertarget{ux9644ux52a0ux9898ux7ed3ux679c}{%
+\section{附加题结果}\label{ux9644ux52a0ux9898ux7ed3ux679c}}
+
+\hypertarget{ux4e0dux5e73ux8861ux5904ux7406ux5bf9ux6bd4}{%
+\subsection{不平衡处理对比}\label{ux4e0dux5e73ux8861ux5904ux7406ux5bf9ux6bd4}}
+
+附加实验比较了原始训练、\texttt{class\_weight=\textquotesingle{}balanced\textquotesingle{}}
+和 SMOTE 过采样三种策略。下表中 Precision、Recall 和 F1-score 以垃圾邮件
+\texttt{label=1} 作为正类的二分类指标计算，与第 7 节采用的 weighted
+平均口径不同，因此 baseline 行的数值与第 7 节存在差异，两者不可直接比较。
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{0.13\textwidth}p{0.19\textwidth}rrrrr@{}}
+\toprule
+方案 & 模型 & Train Accuracy & Accuracy & Precision & Recall &
+F1-score \\
+\midrule
+\endhead
+baseline & Logistic Regression & 0.9307 & 0.9294 & 0.9209 & 0.8981 &
+0.9093 \\
+class\_weight & Logistic Regression & 0.9332 & 0.9218 & 0.8901 & 0.9146
+& 0.9022 \\
+smote & Logistic Regression & 0.9350 & 0.9240 & 0.8928 & 0.9174 &
+0.9049 \\
+baseline & Random Forest & 0.9997 & 0.9446 & 0.9483 & 0.9091 & 0.9283 \\
+class\_weight & Random Forest & 0.9997 & 0.9425 & 0.9403 & 0.9118 &
+0.9259 \\
+smote & Random Forest & 0.9998 & 0.9468 & 0.9361 & 0.9284 & 0.9322 \\
+\bottomrule
+\end{longtable}
+}
+
+不平衡处理分析：
+
+对于 Logistic
+Regression，\texttt{class\_weight=\textquotesingle{}balanced\textquotesingle{}}
+和 SMOTE 都提高了垃圾邮件 Recall，说明模型能够识别出更多垃圾邮件；但
+Precision、Accuracy 和 F1-score 相比 baseline
+有所下降，说明召回率提升伴随着误判增加。对于 Random Forest，SMOTE
+取得最高 Accuracy、Recall 和 F1-score，其中 F1-score 达到 0.9322，优于
+baseline 的 0.9283，说明 SMOTE 对 Random Forest
+的垃圾邮件识别有一定正向作用。综合看，如果重点关注垃圾邮件正类识别，Random
+Forest + SMOTE 是附加实验中更优的方案。
+
+\hypertarget{ux6298ux4ea4ux53c9ux9a8cux8bc1ux7ed3ux679c}{%
+\subsection{5 折交叉验证结果}\label{ux6298ux4ea4ux53c9ux9a8cux8bc1ux7ed3ux679c}}
+
+交叉验证使用
+\texttt{StratifiedKFold(n\_splits=5,\ shuffle=True,\ random\_state=42)}，并将
+\texttt{StandardScaler} 放入 \texttt{Pipeline} 内部，避免数据泄露。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.16}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.21}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.21}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.21}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.21}}@{}}
+\toprule
+模型 & Accuracy & Precision & Recall & F1-score \\
+\midrule
+\endhead
+Logistic Regression & 0.924584 +/- 0.006760 & 0.924826 +/- 0.006810 &
+0.924584 +/- 0.006760 & 0.924285 +/- 0.006805 \\
+Random Forest & 0.953705 +/- 0.005904 & 0.953779 +/- 0.005767 & 0.953705
++/- 0.005904 & 0.953574 +/- 0.005987 \\
+SVM & 0.932190 +/- 0.004461 & 0.932322 +/- 0.004459 & 0.932190 +/-
+0.004461 & 0.931905 +/- 0.004508 \\
+\bottomrule
+\end{longtable}
+
+交叉验证分析：
+
+Random Forest 在 5 折交叉验证中取得最高平均 Accuracy、Precision、Recall
+和 F1-score，且标准差较小，说明模型在不同训练/验证划分下表现较稳定。SVM
+的平均指标高于 Logistic Regression，但仍低于 Random
+Forest。交叉验证结果与测试集结果一致，进一步支持 Random Forest
+是本实验中综合表现最好的模型。
+
+\hypertarget{ux7ed3ux8bbaux4e0eux5206ux6790}{%
+\section{结论与分析}\label{ux7ed3ux8bbaux4e0eux5206ux6790}}
+
+综合测试集评估、PR-AUC 曲线和 5 折交叉验证结果，Random Forest
+在本实验中表现最好。其测试集 Accuracy 为 0.9446，F1-score 为
+0.9444，PR-AUC 为 0.9784，并且在交叉验证中也取得最高的平均 Accuracy 和
+F1-score。
+
+各模型优劣对比如下：
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}p{0.16\textwidth}p{0.39\textwidth}p{0.39\textwidth}@{}}
+\toprule
+模型 & 优点 & 不足 \\
+\midrule
+\endhead
+Logistic Regression & 训练速度快、结果稳定、可解释性较好 &
+表达能力有限，难以捕捉复杂非线性关系 \\
+Random Forest & 综合指标最高，非线性建模能力强，对特征尺度不敏感 &
+训练集准确率接近 1，需关注过拟合风险；模型解释性弱于线性模型 \\
+SVM & 能处理非线性分类边界，泛化表现较稳定 & \texttt{probability=True}
+时训练较慢，参数调优成本较高 \\
+\bottomrule
+\end{longtable}
+}
+
+推荐模型：
+
+本实验推荐使用 Random Forest
+作为最终模型。理由是该模型在测试集和交叉验证中均取得最优综合表现，同时
+PR-AUC
+最高，说明其对垃圾邮件正类样本具有更好的排序和识别能力。如果实际场景更关注垃圾邮件召回率，可以进一步结合
+SMOTE 或阈值调整策略优化 Recall。
+
+后续改进方向：
+
+\begin{itemize}
+\tightlist
+\item
+  引入更多模型进行比较，例如朴素贝叶斯、XGBoost、LightGBM
+  等，以检验集成提升方法或概率模型在垃圾邮件识别任务上的表现。
+\item
+  使用 \texttt{GridSearchCV} 或 \texttt{RandomizedSearchCV}
+  对关键参数进行系统搜索，例如 Random Forest 的
+  \texttt{n\_estimators}、\texttt{max\_depth}、\texttt{min\_samples\_split}，以及
+  SVM 的 \texttt{C} 和 \texttt{gamma}。
+\item
+  根据实际业务成本调整分类阈值，并分别观察 Precision 和 Recall
+  的变化，以平衡误判正常邮件和漏判垃圾邮件的风险。
+\item
+  进一步分析 Random Forest
+  的特征重要性，找出对分类贡献较大的词频、字符频率或大写字母特征，从而提升模型解释性。
+\end{itemize}
+
+
+\appendix
+
+\section{附录：Python 源代码}
+
+各脚本均位于同一工作目录，执行顺序为：
+\texttt{preprocess.py} $\to$
+\texttt{model\_lr.py}、\texttt{model\_rf.py}、\texttt{model\_svm.py}（可并行）$\to$
+\texttt{compare.py}；
+附加题脚本 \texttt{model\_balanced.py} 与 \texttt{cross\_validation.py}
+在预处理完成后可独立运行。
+
+% ---------------------------------------------------------------
+\subsection{preprocess.py — 数据预处理与数据集划分}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={preprocess.py}]
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+
+RANDOM_STATE = 42
+DATA_PATH = "spambase.data"
+TEST_SIZE = 0.2
+
+X_TRAIN_PATH = "X_train.npy"
+X_TEST_PATH = "X_test.npy"
+Y_TRAIN_PATH = "y_train.npy"
+Y_TEST_PATH = "y_test.npy"
+SCALER_PATH = "scaler.pkl"
+
+
+def load_data(path: str = DATA_PATH):
+    columns = [f"feature_{i}" for i in range(57)] + ["label"]
+    df = pd.read_csv(path, header=None, names=columns)
+    X = df.drop(columns="label")
+    y = df["label"]
+    return X, y
+
+
+def print_class_distribution(name: str, y: np.ndarray) -> None:
+    print(f"\n{name} label distribution:")
+    values, counts = np.unique(y, return_counts=True)
+    total = len(y)
+    for label in [0, 1]:
+        count = counts[values.tolist().index(label)] if label in values else 0
+        ratio = count / total if total else 0
+        print(f"  label={label}: {count} ({ratio:.4f})")
+
+
+def preprocess_and_save():
+    print("========== Spambase Preprocessing ==========")
+    print(f"random_state={RANDOM_STATE}")
+
+    X, y = load_data(DATA_PATH)
+    print(f"Loaded: X.shape={X.shape}, y.shape={y.shape}")
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
+    )
+
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+
+    y_train_array = y_train.to_numpy()
+    y_test_array = y_test.to_numpy()
+
+    np.save(X_TRAIN_PATH, X_train_scaled)
+    np.save(X_TEST_PATH, X_test_scaled)
+    np.save(Y_TRAIN_PATH, y_train_array)
+    np.save(Y_TEST_PATH, y_test_array)
+    joblib.dump(scaler, SCALER_PATH)
+
+    print(f"Train samples: {len(y_train_array)}")
+    print(f"Test  samples: {len(y_test_array)}")
+    print_class_distribution("Train", y_train_array)
+    print_class_distribution("Test", y_test_array)
+    print("========== Preprocessing Done ==========")
+    return X_train_scaled, X_test_scaled, y_train_array, y_test_array, scaler
+
+
+if __name__ == "__main__":
+    preprocess_and_save()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{model\_lr.py — Logistic Regression 训练与评估}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={model\_lr.py}]
+import json
+from pathlib import Path
+
+import joblib
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score, classification_report,
+    f1_score, precision_score, recall_score,
+)
+
+RANDOM_STATE = 42
+C = 1.0
+SOLVER = "lbfgs"
+MAX_ITER = 1000
+AVERAGE = "weighted"
+
+X_TRAIN_PATH = Path("X_train.npy")
+X_TEST_PATH  = Path("X_test.npy")
+Y_TRAIN_PATH = Path("y_train.npy")
+Y_TEST_PATH  = Path("y_test.npy")
+MODEL_PATH   = Path("model_lr.pkl")
+RESULTS_PATH = Path("results_lr.json")
+
+
+def load_arrays():
+    X_train = np.load(X_TRAIN_PATH)
+    X_test  = np.load(X_TEST_PATH)
+    y_train = np.load(Y_TRAIN_PATH)
+    y_test  = np.load(Y_TEST_PATH)
+    return X_train, X_test, y_train, y_test
+
+
+def train_and_evaluate():
+    print("========== Logistic Regression Training ==========")
+    print(f"C={C}, solver='{SOLVER}', max_iter={MAX_ITER}, "
+          f"random_state={RANDOM_STATE}")
+
+    X_train, X_test, y_train, y_test = load_arrays()
+
+    model = LogisticRegression(
+        C=C, solver=SOLVER, max_iter=MAX_ITER, random_state=RANDOM_STATE
+    )
+    model.fit(X_train, y_train)
+
+    y_train_pred = model.predict(X_train)
+    y_test_pred  = model.predict(X_test)
+    y_prob       = model.predict_proba(X_test)
+
+    train_acc = accuracy_score(y_train, y_train_pred)
+    test_acc  = accuracy_score(y_test, y_test_pred)
+    precision = precision_score(y_test, y_test_pred,
+                                average=AVERAGE, zero_division=0)
+    recall    = recall_score(y_test, y_test_pred,
+                             average=AVERAGE, zero_division=0)
+    f1        = f1_score(y_test, y_test_pred,
+                         average=AVERAGE, zero_division=0)
+
+    print(f"Train Accuracy : {train_acc:.6f}")
+    print(f"Test  Accuracy : {test_acc:.6f}")
+    print(f"Precision ({AVERAGE}): {precision:.6f}")
+    print(f"Recall    ({AVERAGE}): {recall:.6f}")
+    print(f"F1-score  ({AVERAGE}): {f1:.6f}")
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_test_pred, zero_division=0))
+
+    joblib.dump(model, MODEL_PATH)
+    results = {
+        "model_name": "LogisticRegression",
+        "train_acc": float(train_acc), "test_acc": float(test_acc),
+        "precision": float(precision), "recall": float(recall),
+        "f1": float(f1), "y_prob": y_prob.tolist(),
+    }
+    with RESULTS_PATH.open("w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=2)
+    print(f"Saved: {MODEL_PATH}, {RESULTS_PATH}")
+    return results
+
+
+if __name__ == "__main__":
+    train_and_evaluate()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{model\_rf.py — Random Forest 训练与评估}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={model\_rf.py}]
+import json
+from pathlib import Path
+
+import joblib
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score, classification_report,
+    f1_score, precision_score, recall_score,
+)
+
+RANDOM_STATE     = 42
+N_ESTIMATORS     = 100
+MAX_DEPTH        = None
+MIN_SAMPLES_SPLIT = 2
+N_JOBS           = -1
+AVERAGE          = "weighted"
+TOP_N_FEATURES   = 10
+
+X_TRAIN_PATH = Path("X_train.npy")
+X_TEST_PATH  = Path("X_test.npy")
+Y_TRAIN_PATH = Path("y_train.npy")
+Y_TEST_PATH  = Path("y_test.npy")
+MODEL_PATH   = Path("model_rf.pkl")
+RESULTS_PATH = Path("results_rf.json")
+
+
+def load_arrays():
+    return (np.load(X_TRAIN_PATH), np.load(X_TEST_PATH),
+            np.load(Y_TRAIN_PATH), np.load(Y_TEST_PATH))
+
+
+def print_top_features(model, top_n):
+    importances = model.feature_importances_
+    indices = np.argsort(importances)[::-1][:top_n]
+    print(f"\nTop {top_n} Feature Importances:")
+    for rank, idx in enumerate(indices, 1):
+        print(f"{rank:2d}. feature_{idx}: {importances[idx]:.6f}")
+
+
+def train_and_evaluate():
+    print("========== Random Forest Training ==========")
+    print(f"n_estimators={N_ESTIMATORS}, max_depth={MAX_DEPTH}, "
+          f"min_samples_split={MIN_SAMPLES_SPLIT}, "
+          f"random_state={RANDOM_STATE}, n_jobs={N_JOBS}")
+
+    X_train, X_test, y_train, y_test = load_arrays()
+
+    model = RandomForestClassifier(
+        n_estimators=N_ESTIMATORS, max_depth=MAX_DEPTH,
+        min_samples_split=MIN_SAMPLES_SPLIT,
+        random_state=RANDOM_STATE, n_jobs=N_JOBS,
+    )
+    model.fit(X_train, y_train)
+
+    y_train_pred = model.predict(X_train)
+    y_test_pred  = model.predict(X_test)
+    y_prob       = model.predict_proba(X_test)[:, 1]
+
+    train_acc = accuracy_score(y_train, y_train_pred)
+    test_acc  = accuracy_score(y_test, y_test_pred)
+    precision = precision_score(y_test, y_test_pred,
+                                average=AVERAGE, zero_division=0)
+    recall    = recall_score(y_test, y_test_pred,
+                             average=AVERAGE, zero_division=0)
+    f1        = f1_score(y_test, y_test_pred,
+                         average=AVERAGE, zero_division=0)
+
+    print(f"Train Accuracy : {train_acc:.6f}")
+    print(f"Test  Accuracy : {test_acc:.6f}")
+    print(f"Precision ({AVERAGE}): {precision:.6f}")
+    print(f"Recall    ({AVERAGE}): {recall:.6f}")
+    print(f"F1-score  ({AVERAGE}): {f1:.6f}")
+    print_top_features(model, TOP_N_FEATURES)
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_test_pred, zero_division=0))
+
+    joblib.dump(model, MODEL_PATH)
+    results = {
+        "model_name": "RandomForestClassifier",
+        "train_acc": float(train_acc), "test_acc": float(test_acc),
+        "precision": float(precision), "recall": float(recall),
+        "f1": float(f1), "y_prob": y_prob.tolist(),
+    }
+    with RESULTS_PATH.open("w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=2)
+    print(f"Saved: {MODEL_PATH}, {RESULTS_PATH}")
+    return results
+
+
+if __name__ == "__main__":
+    train_and_evaluate()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{model\_svm.py — SVM 训练与评估}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={model\_svm.py}]
+import json
+from pathlib import Path
+
+import joblib
+import numpy as np
+from sklearn.metrics import (
+    accuracy_score, classification_report,
+    f1_score, precision_score, recall_score,
+)
+from sklearn.svm import SVC
+
+RANDOM_STATE = 42
+C           = 1.0
+KERNEL      = "rbf"
+GAMMA       = "scale"
+PROBABILITY = True
+AVERAGE     = "weighted"
+
+X_TRAIN_PATH = Path("X_train.npy")
+X_TEST_PATH  = Path("X_test.npy")
+Y_TRAIN_PATH = Path("y_train.npy")
+Y_TEST_PATH  = Path("y_test.npy")
+MODEL_PATH   = Path("model_svm.pkl")
+RESULTS_PATH = Path("results_svm.json")
+
+
+def load_arrays():
+    return (np.load(X_TRAIN_PATH), np.load(X_TEST_PATH),
+            np.load(Y_TRAIN_PATH), np.load(Y_TEST_PATH))
+
+
+def train_and_evaluate():
+    print("========== SVM Training ==========")
+    print(f"C={C}, kernel='{KERNEL}', gamma='{GAMMA}', "
+          f"probability={PROBABILITY}, random_state={RANDOM_STATE}")
+    print("Note: data must be pre-standardized (StandardScaler).")
+
+    X_train, X_test, y_train, y_test = load_arrays()
+
+    model = SVC(C=C, kernel=KERNEL, gamma=GAMMA,
+                probability=PROBABILITY, random_state=RANDOM_STATE)
+    model.fit(X_train, y_train)
+
+    y_train_pred = model.predict(X_train)
+    y_test_pred  = model.predict(X_test)
+    y_prob       = model.predict_proba(X_test)[:, 1]
+
+    train_acc = accuracy_score(y_train, y_train_pred)
+    test_acc  = accuracy_score(y_test, y_test_pred)
+    precision = precision_score(y_test, y_test_pred,
+                                average=AVERAGE, zero_division=0)
+    recall    = recall_score(y_test, y_test_pred,
+                             average=AVERAGE, zero_division=0)
+    f1        = f1_score(y_test, y_test_pred,
+                         average=AVERAGE, zero_division=0)
+
+    print(f"Train Accuracy : {train_acc:.6f}")
+    print(f"Test  Accuracy : {test_acc:.6f}")
+    print(f"Precision ({AVERAGE}): {precision:.6f}")
+    print(f"Recall    ({AVERAGE}): {recall:.6f}")
+    print(f"F1-score  ({AVERAGE}): {f1:.6f}")
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_test_pred, zero_division=0))
+
+    joblib.dump(model, MODEL_PATH)
+    results = {
+        "model_name": "SVC",
+        "train_acc": float(train_acc), "test_acc": float(test_acc),
+        "precision": float(precision), "recall": float(recall),
+        "f1": float(f1), "y_prob": y_prob.tolist(),
+    }
+    with RESULTS_PATH.open("w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=2)
+    print(f"Saved: {MODEL_PATH}, {RESULTS_PATH}")
+    return results
+
+
+if __name__ == "__main__":
+    train_and_evaluate()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{compare.py — 汇总指标对比与 PR-AUC 绘图}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={compare.py}]
+from __future__ import annotations
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.metrics import average_precision_score, precision_recall_curve
+
+try:
+    import seaborn as sns
+except ImportError:
+    sns = None
+
+RESULT_FILES   = [Path("results_lr.json"),
+                  Path("results_rf.json"),
+                  Path("results_svm.json")]
+Y_TEST_PATH    = Path("y_test.npy")
+TABLE_CSV_PATH = Path("comparison_table.csv")
+TABLE_PNG_PATH = Path("comparison_table.png")
+BAR_PNG_PATH   = Path("comparison_bar.png")
+PR_AUC_PNG_PATH = Path("pr_auc_curves.png")
+METRIC_COLUMNS = ["Train Accuracy","Test Accuracy",
+                  "Precision","Recall","F1-score"]
+COLORS = ["#4C78A8","#F58518","#54A24B","#E45756","#72B7B2"]
+
+
+def set_plot_style():
+    if sns is not None:
+        sns.set_theme(style="whitegrid", palette=COLORS)
+    else:
+        plt.style.use("seaborn-v0_8-whitegrid")
+
+
+def load_results():
+    results = []
+    for path in RESULT_FILES:
+        with path.open("r", encoding="utf-8") as f:
+            results.append(json.load(f))
+    return results
+
+
+def positive_class_scores(y_prob):
+    scores = np.asarray(y_prob, dtype=float)
+    return scores[:, 1] if scores.ndim == 2 else scores
+
+
+def build_comparison_table(results):
+    rows = [{
+        "Model": r["model_name"],
+        "Train Accuracy": r["train_acc"],
+        "Test Accuracy":  r["test_acc"],
+        "Precision":      r["precision"],
+        "Recall":         r["recall"],
+        "F1-score":       r["f1"],
+    } for r in results]
+    return pd.DataFrame(rows)
+
+
+def save_table_image(df_metrics, save_path=TABLE_PNG_PATH):
+    set_plot_style()
+    display_df = df_metrics.copy()
+    for col in METRIC_COLUMNS:
+        display_df[col] = display_df[col].map(lambda v: f"{v:.4f}")
+    fig, ax = plt.subplots(figsize=(11, 2.8))
+    ax.axis("off")
+    table = ax.table(cellText=display_df.values,
+                     colLabels=display_df.columns,
+                     cellLoc="center", loc="center")
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1.0, 1.35)
+    for (row, _col), cell in table.get_celld().items():
+        cell.set_edgecolor("#D7DEE8")
+        if row == 0:
+            cell.set_facecolor("#2F4B7C")
+            cell.set_text_props(color="white", weight="bold")
+        else:
+            cell.set_facecolor("#F8FAFC" if row % 2 == 0 else "white")
+    ax.set_title("Model Metrics Comparison Table",
+                 fontsize=14, weight="bold", pad=12)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_metrics_bar(df_metrics, save_path=BAR_PNG_PATH):
+    set_plot_style()
+    plot_df = df_metrics.set_index("Model")[METRIC_COLUMNS].T
+    ax = plot_df.plot(kind="bar", figsize=(10, 6), width=0.76,
+                      color=COLORS[:len(df_metrics)])
+    ax.set_title("Model Metrics Comparison", fontsize=15, weight="bold")
+    ax.set_xlabel("Metric")
+    ax.set_ylabel("Score")
+    ax.set_ylim(0.0, 1.05)
+    ax.legend(title="Model", loc="lower right")
+    plt.xticks(rotation=15, ha="right")
+    for container in ax.containers:
+        ax.bar_label(container, fmt="%.3f", fontsize=8, padding=2)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+
+
+def plot_pr_auc_curves(results, y_test, save_path=PR_AUC_PNG_PATH):
+    set_plot_style()
+    fig, ax = plt.subplots(figsize=(8, 6))
+    pr_auc_scores = {}
+    for i, result in enumerate(results):
+        name    = result["model_name"]
+        y_score = positive_class_scores(result["y_prob"])
+        prec, rec, _ = precision_recall_curve(y_test, y_score)
+        pr_auc = average_precision_score(y_test, y_score)
+        pr_auc_scores[name] = float(pr_auc)
+        ax.plot(rec, prec, color=COLORS[i % len(COLORS)], linewidth=2.2,
+                label=f"{name} (PR-AUC={pr_auc:.4f})")
+    baseline = float(np.mean(y_test == 1))
+    ax.axhline(baseline, color="#666666", linestyle="--", linewidth=1.2,
+               label=f"Baseline ({baseline:.4f})")
+    ax.set_title("Precision-Recall Curves", fontsize=15, weight="bold")
+    ax.set_xlabel("Recall")
+    ax.set_ylabel("Precision")
+    ax.set_xlim(0.0, 1.0)
+    ax.set_ylim(0.0, 1.05)
+    ax.legend(loc="lower left")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return pr_auc_scores
+
+
+def main():
+    print("========== Task 4: Model Comparison ==========")
+    results  = load_results()
+    y_test   = np.load(Y_TEST_PATH)
+    df       = build_comparison_table(results)
+    print(df.to_string(index=False, float_format=lambda v: f"{v:.6f}"))
+    df.to_csv(TABLE_CSV_PATH, index=False)
+    save_table_image(df, TABLE_PNG_PATH)
+    plot_metrics_bar(df, BAR_PNG_PATH)
+    pr_auc_scores = plot_pr_auc_curves(results, y_test, PR_AUC_PNG_PATH)
+    for name, score in pr_auc_scores.items():
+        print(f"{name} PR-AUC: {score:.6f}")
+    print("========== Task 4 Done ==========")
+
+
+if __name__ == "__main__":
+    main()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{model\_balanced.py — 不平衡处理对比（附加题）}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={model\_balanced.py}]
+import argparse
+import os
+from pathlib import Path
+
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, f1_score,
+                             precision_score, recall_score)
+
+RANDOM_STATE      = 42
+BASE_DIR          = Path(__file__).resolve().parent
+X_TRAIN_PATH      = BASE_DIR / "X_train.npy"
+Y_TRAIN_PATH      = BASE_DIR / "y_train.npy"
+X_TEST_PATH       = BASE_DIR / "X_test.npy"
+Y_TEST_PATH       = BASE_DIR / "y_test.npy"
+OUTPUT_CSV        = BASE_DIR / "balanced_comparison.csv"
+SCHEME_BASELINE   = "baseline"
+SCHEME_CW         = "class_weight"
+SCHEME_SMOTE      = "smote"
+
+
+def load_arrays():
+    X_train = np.load(X_TRAIN_PATH)
+    y_train = np.load(Y_TRAIN_PATH)
+    X_test  = np.load(X_TEST_PATH)
+    y_test  = np.load(Y_TEST_PATH)
+    return X_train, y_train, X_test, y_test
+
+
+def build_models(scheme):
+    cw = "balanced" if scheme == SCHEME_CW else None
+    return {
+        "Logistic Regression": LogisticRegression(
+            class_weight=cw, C=1.0, max_iter=1000),
+        "Random Forest": RandomForestClassifier(
+            class_weight=cw, n_estimators=100,
+            random_state=RANDOM_STATE),
+    }
+
+
+def evaluate_model(scheme, name, model,
+                   X_train, y_train, X_test, y_test):
+    model.fit(X_train, y_train)
+    train_pred = model.predict(X_train)
+    test_pred  = model.predict(X_test)
+    return {
+        "Scheme": scheme, "Model": name,
+        "Train Accuracy": accuracy_score(y_train, train_pred),
+        "Accuracy":  accuracy_score(y_test, test_pred),
+        "Precision": precision_score(y_test, test_pred,
+                                     pos_label=1, zero_division=0),
+        "Recall":    recall_score(y_test, test_pred,
+                                  pos_label=1, zero_division=0),
+        "F1-score":  f1_score(y_test, test_pred,
+                              pos_label=1, zero_division=0),
+    }
+
+
+def run_smote(X_train, y_train, X_test, y_test):
+    from imblearn.over_sampling import SMOTE
+    smote = SMOTE(random_state=RANDOM_STATE)
+    X_res, y_res = smote.fit_resample(X_train, y_train)
+    models = build_models(SCHEME_SMOTE)
+    return [evaluate_model(SCHEME_SMOTE, n, m, X_res, y_res, X_test, y_test)
+            for n, m in models.items()]
+
+
+def main():
+    X_train, y_train, X_test, y_test = load_arrays()
+    results = []
+    for scheme in [SCHEME_BASELINE, SCHEME_CW]:
+        models = build_models(scheme)
+        for name, model in models.items():
+            results.append(
+                evaluate_model(scheme, name, model,
+                               X_train, y_train, X_test, y_test))
+    results.extend(run_smote(X_train, y_train, X_test, y_test))
+
+    df = pd.DataFrame(results)
+    metric_cols = ["Train Accuracy","Accuracy","Precision","Recall","F1-score"]
+    df[metric_cols] = df[metric_cols].astype(float)
+    df = df.sort_values(["Model","F1-score","Recall"],
+                        ascending=[True, False, False])
+    print(df.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    df.to_csv(OUTPUT_CSV, index=False, encoding="utf-8-sig")
+    print(f"\nSaved: {OUTPUT_CSV.name}")
+
+
+if __name__ == "__main__":
+    main()
+\end{lstlisting}
+
+% ---------------------------------------------------------------
+\subsection{cross\_validation.py — 5 折交叉验证（附加题）}
+% ---------------------------------------------------------------
+\begin{lstlisting}[caption={cross\_validation.py}]
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, f1_score,
+                             precision_score, recall_score)
+from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+RANDOM_STATE = 42
+N_SPLITS     = 5
+AVERAGE      = "weighted"
+DATA_PATH    = Path("spambase.data")
+RESULTS_PATH = Path("cv_results.csv")
+METRIC_NAMES = ["accuracy", "precision", "recall", "f1"]
+
+
+def load_data(path=DATA_PATH):
+    columns = [f"feature_{i}" for i in range(57)] + ["label"]
+    df = pd.read_csv(path, header=None, names=columns)
+    return df.drop(columns="label"), df["label"]
+
+
+def build_models():
+    return {
+        "LogisticRegression": Pipeline([
+            ("scaler", StandardScaler()),
+            ("model", LogisticRegression(C=1.0, solver="lbfgs",
+                                         max_iter=1000)),
+        ]),
+        "RandomForestClassifier": Pipeline([
+            ("scaler", StandardScaler()),
+            ("model", RandomForestClassifier(n_estimators=100,
+                                              random_state=RANDOM_STATE)),
+        ]),
+        "SVC": Pipeline([
+            ("scaler", StandardScaler()),
+            ("model", SVC(C=1.0, kernel="rbf", gamma="scale",
+                          probability=True, random_state=RANDOM_STATE)),
+        ]),
+    }
+
+
+def calc_metrics(y_true, y_pred):
+    return {
+        "accuracy":  accuracy_score(y_true, y_pred),
+        "precision": precision_score(y_true, y_pred,
+                                     average=AVERAGE, zero_division=0),
+        "recall":    recall_score(y_true, y_pred,
+                                  average=AVERAGE, zero_division=0),
+        "f1":        f1_score(y_true, y_pred,
+                              average=AVERAGE, zero_division=0),
+    }
+
+
+def cross_validate_model(name, pipeline, X, y, cv):
+    print(f"\n========== {name} 5-Fold CV ==========")
+    fold_scores = {m: [] for m in METRIC_NAMES}
+    for fold, (tr, va) in enumerate(cv.split(X, y), 1):
+        pipeline.fit(X.iloc[tr], y.iloc[tr])
+        y_pred = pipeline.predict(X.iloc[va])
+        metrics = calc_metrics(y.iloc[va], y_pred)
+        for m, v in metrics.items():
+            fold_scores[m].append(v)
+        print(f"Fold {fold}: " + ", ".join(
+            f"{k.capitalize()}={v:.6f}" for k, v in metrics.items()))
+    print(f"\n{name} Mean +/- Std:")
+    for m in METRIC_NAMES:
+        vals = np.array(fold_scores[m])
+        print(f"  {m.capitalize()}: {vals.mean():.6f} +/- {vals.std():.6f}")
+    return fold_scores
+
+
+def make_summary_row(name, fold_scores):
+    row = {"Model": name}
+    label_map = {"accuracy": "Accuracy", "precision": "Precision",
+                 "recall": "Recall",     "f1": "F1-score"}
+    for m in METRIC_NAMES:
+        vals = np.array(fold_scores[m])
+        lbl  = label_map[m]
+        row[f"{lbl} Mean"]     = vals.mean()
+        row[f"{lbl} Std"]      = vals.std()
+        row[f"{lbl} Mean +/- Std"] = \
+            f"{vals.mean():.6f} +/- {vals.std():.6f}"
+    return row
+
+
+def run_cross_validation():
+    print("========== Spambase 5-Fold Cross Validation ==========")
+    print("StandardScaler is placed inside each Pipeline "
+          "to avoid data leakage.")
+    X, y = load_data()
+    cv     = StratifiedKFold(n_splits=N_SPLITS, shuffle=True,
+                             random_state=RANDOM_STATE)
+    models = build_models()
+    rows   = []
+    for name, pipeline in models.items():
+        scores = cross_validate_model(name, pipeline, X, y, cv)
+        rows.append(make_summary_row(name, scores))
+    summary_df = pd.DataFrame(rows)
+    display_cols = ["Model"] + [
+        f"{lbl} Mean +/- Std"
+        for lbl in ["Accuracy","Precision","Recall","F1-score"]]
+    print("\n========== Final Summary ==========")
+    print(summary_df[display_cols].to_string(index=False))
+    summary_df.to_csv(RESULTS_PATH, index=False, encoding="utf-8-sig")
+    print(f"\nSaved: {RESULTS_PATH}")
+    return summary_df
+
+
+if __name__ == "__main__":
+    run_cross_validation()
+\end{lstlisting}
+
+\end{document}
